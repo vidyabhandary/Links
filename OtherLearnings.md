@@ -1,3 +1,184 @@
+# Nov 2, 2026
+
+# Cross-Modal Retrieval — Searching Images Using Natural Language
+
+**Domain:** C — Multimodal AI  
+**Reading time:** 2–3 minutes
+
+## 1. Concept
+
+Imagine searching an image catalog using this description:
+
+> "A black coffee machine with a stainless steel milk frother."
+
+Traditional image search requires filenames, tags, or manually written descriptions.
+
+**Cross-modal retrieval** allows you to search images directly using text, even when the images have no descriptions.
+
+Models such as **CLIP (Contrastive Language–Image Pretraining)** encode text and images into a shared vector space.
+
+```text
+TEXT QUERY                     IMAGE CATALOG
+"Black coffee machine"        Product images
+       │                            │
+       ▼                            ▼
+  Text Encoder                Image Encoder
+       │                            │
+       ▼                            ▼
+  Text Vector                 Image Vectors
+       │                            │
+       └──────────┬─────────────────┘
+                  ▼
+          Cosine Similarity
+                  ▼
+          Most Relevant Images
+```
+
+The key innovation is that **two different data types can be compared mathematically** because their representations occupy the same embedding space.
+
+Unlike conventional text embeddings, CLIP learns relationships between visual content and language. [Sbert](https://sbert.net/examples/sentence_transformer/applications/image-search/README.html?utm_source=chatgpt.com)
+
+## 2. Realistic Business Case
+
+An e-commerce company maintains 50,000 product photographs.
+
+Many products have incomplete descriptions.
+
+A customer searches:
+
+**"Brown leather office chair with wooden armrests."**
+
+Instead of relying exclusively on product metadata, the application compares the query's text embedding against precomputed image embeddings.
+
+It returns the closest visual matches.
+
+This can improve product discovery without requiring someone to manually describe every photograph.
+
+## 3. Production-Oriented Python Code
+
+Using `sentence-transformers`, which supports CLIP-based image and text embeddings.
+
+Install:
+
+```bash
+pip install sentence-transformers pillow pydantic-settings
+```
+
+Create a `catalog/` directory containing product images.
+
+```python
+import logging
+from pathlib import Path
+
+from PIL import Image
+from pydantic import Field
+from pydantic_settings import BaseSettings
+from sentence_transformers import SentenceTransformer
+
+logger = logging.getLogger(__name__)
+Image.MAX_IMAGE_PIXELS = 20_000_000
+
+
+class Settings(BaseSettings):
+    image_dir: Path = Path("catalog")
+    max_images: int = Field(default=40, ge=1, le=100)
+
+
+def search_images(query: str) -> tuple[str, float]:
+    if not query.strip() or len(query) > 200:
+        raise ValueError("Invalid search query")
+
+    cfg = Settings()
+
+    try:
+        paths = sorted(
+            p for p in cfg.image_dir.iterdir()
+            if p.is_file()
+            and p.suffix.lower() in {".jpg", ".jpeg", ".png"}
+            and p.stat().st_size <= 8 * 1024**2
+        )[:cfg.max_images]
+
+        if not paths:
+            raise ValueError("No eligible images found")
+
+        images = []
+        for path in paths:
+            with Image.open(path) as img:
+                images.append(img.convert("RGB"))
+
+        model = SentenceTransformer(
+            "sentence-transformers/clip-ViT-B-32",
+            trust_remote_code=False,
+        )
+
+        image_vectors = model.encode(
+            images, normalize_embeddings=True
+        )
+        query_vector = model.encode(
+            query, normalize_embeddings=True
+        )
+
+        scores = image_vectors @ query_vector
+        best = int(scores.argmax())
+
+        logger.info("image_search_completed")
+        return paths[best].name, float(scores[best])
+
+    except Exception:
+        logger.exception("image_search_failed")
+        raise
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    print(search_images("brown leather office chair"))
+```
+
+**What matters:**
+
+`model.encode(images)` converts photographs into vectors.
+
+`model.encode(query)` converts the search text into a vector.
+
+`image_vectors @ query_vector` calculates cosine similarities because the vectors are normalized.
+
+The highest-scoring image is returned.
+
+These similarity scores represent relative matching strength, **not calibrated probabilities**.
+
+The image-encoding approach is supported by Sentence Transformers' official documentation. [Sbert](https://www.sbert.net/docs/input_formats.html?utm_source=chatgpt.com)
+
+For deployment, use an approved, version-pinned model and initialize it once per worker rather than reloading it for every request.
+
+## 4. When to Use and Avoid
+
+**Use:** Product image search, visual asset discovery, searching photographs without captions, and finding images using natural-language descriptions.
+
+**Avoid:** Tasks requiring precise OCR, exact numerical information from images, or reliable interpretation of complex technical diagrams. General-purpose CLIP models are not designed to guarantee these capabilities.
+
+## 5. Architectural Decision Takeaway
+
+For small catalogs, images can be compared directly in memory, as demonstrated above.
+
+For large catalogs:
+
+```text
+Images → CLIP → Precomputed Vectors → Vector Database
+                                           ↑
+User Query → CLIP Text Encoder ────────────┘
+                                           ↓
+                                      Top-K Images
+```
+
+Precompute image embeddings during ingestion rather than regenerating them for every search.
+
+**Architecture principle:** When users need to find visual content using language, consider a shared image-text embedding model instead of converting every image into a textual description first.
+
+---
+
+**Topic ledger update:** Cross-Modal Text-to-Image Retrieval / CLIP (C)
+
+
 # Oct 21, 2026
 
 ## 🧠 Why an AI Can Feel Faster Without Being Faster
