@@ -1,3 +1,19 @@
+# Nov 30, 2026
+
+## Distributed Consistency
+- CAP theorem: During a network partition, affected distributed operations cannot guarantee both strong consistency and full availability.
+- Business invariants: Identify constraints that must never be violated before selecting a consistency model.
+- Majority quorum: For N voting replicas, a majority requires ⌊N/2⌋ + 1 replicas.
+- Session consistency: Provides read-your-own-writes guarantees without requiring global strong consistency.
+- Bounded staleness: Limits how far reads may lag behind writes.
+- Split-brain: Competing leaders independently modifying authoritative state can compromise correctness.
+- Fencing tokens: Monotonically increasing ownership tokens allow storage systems to reject stale workers.
+- Escrow pattern: Preallocate bounded resource rights to enable independent regional transactions while preserving global constraints.
+- Reconciliation is not prevention: Correcting a violation afterward is unacceptable when the business invariant must never be breached.
+  
+Takeaway: The best architecture does not necessarily provide the strongest consistency everywhere. It provides the minimum consistency guarantees necessary to preserve each business invariant.
+
+
 # Nov 2, 2026
 
 # Cross-Modal Retrieval — Searching Images Using Natural Language
