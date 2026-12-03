@@ -1,3 +1,90 @@
+# Dec 3, 2026
+
+# Slice-Based Evaluation — When Average Accuracy Hides Failures
+
+## **1. Concept**
+
+An enterprise LLM achieves 94% accuracy during evaluation. Is it ready for production?
+
+Not necessarily. It may perform exceptionally well on common requests but poorly on less frequent, business-critical ones.
+
+**Slice-based evaluation** divides an evaluation dataset into meaningful subsets and measures performance independently for each subset.
+
+Unlike aggregate evaluation, it reveals *where* a model fails.
+
+## **2. Realistic Business Case**
+
+An AI-powered HR assistant answers employee questions about company policies.
+
+**Evaluation results**
+
+Accuracy
+
+General HR policies
+
+**98%**
+
+800 evaluation samples
+
+Leave management
+
+**92%**
+
+150 evaluation samples
+
+Payroll and compensation
+
+**60%**
+
+50 evaluation samples
+
+Overall accuracy
+
+# **95.2%**
+
+Worst-performing slice
+
+# **60%**
+
+Illustrative evaluation of 1,000 responses.
+
+Despite excellent overall accuracy, the assistant incorrectly answers 40% of payroll-related questions.
+
+An aggregate release threshold of 90% would approve this deployment. A slice-specific threshold would block it.
+
+## **3. Production-Oriented Python**
+
+Using Fairlearn's `MetricFrame`, which supports calculating aggregate and subgroup-level metrics.
+
+**Expected output:**
+
+```
+Overall accuracy: 0.95
+general: 0.98
+leave: 0.92
+payroll: 0.60
+BLOCKED
+```
+
+The non-zero exit code allows a CI/CD pipeline to block deployment automatically. Only approved category labels and evaluation scores are processed, avoiding exposure of raw employee data.
+
+## **4. When to Use and Avoid**
+
+**Use:** Enterprise copilots, multilingual applications, document extraction, regulated workflows and model release pipelines.
+
+**Avoid:** Drawing conclusions from slices with insufficient samples or arbitrarily creating hundreds of segments without business justification.
+
+The example's 50-sample minimum is illustrative, not a guarantee of statistical reliability.
+
+## **5. Architectural Decision Takeaway**
+
+Define evaluation slices around business-critical dimensions such as document type, language, workflow complexity and transaction risk.
+
+**Architecture principle:** Do not approve a GenAI deployment solely on aggregate accuracy. Establish minimum quality thresholds for every business-critical segment.
+
+Topic ledger updated: Slice-Based Evaluation / Segment-Specific Quality Gates (E).
+
+
 # Nov 30, 2026
 
 ## Distributed Consistency
